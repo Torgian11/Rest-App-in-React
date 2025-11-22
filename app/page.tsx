@@ -1,65 +1,153 @@
-import Image from "next/image";
+'use client';
+
+import { useState, FormEvent } from 'react';
+import styles from './page.module.css';
+import {Repository, RepositoryCard} from './components/repository-card';
+
+interface SearchResult {
+  total_count: number;
+  incomplete_results: boolean;
+  items: Repository[];
+}
 
 export default function Home() {
+  const [query, setQuery] = useState('');
+  const [results, setResults] = useState<SearchResult | null>(null);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [page, setPage] = useState(1);
+
+  const [language, setLanguage] = useState('');
+
+  const [sort, setSort] = useState('stars');
+
+  const handleSearch = async (e?: FormEvent | number) => {
+    let newPage = 1;
+    if (typeof e === 'number') {
+      newPage = e;
+    } else if (e) {
+      e.preventDefault();
+    }
+
+    if (!query) {
+      setError('Please enter a search query');
+      return;
+    }
+
+    setLoading(true);
+    setError(null);
+
+    try {
+      const searchQuery = [query];
+      if (language) {
+        searchQuery.push(`language:${language}`);
+      }
+      const encodedQuery = encodeURIComponent(searchQuery.join('+'));
+
+      const response = await fetch(
+        `https://api.github.com/search/repositories?q=${encodedQuery}&page=${newPage}&per_page=10&sort=${sort}`
+      );
+      if (!response.ok) {
+        if (response.status === 403) {
+          const errorData = await response.json();
+          setError(errorData.message);
+        } else {
+          throw new Error('Failed to fetch data from GitHub API');
+        }
+        return;
+      }
+      const data: SearchResult = await response.json();
+      setResults(data);
+      setPage(newPage);
+    } catch (err: any) {
+      setError(err.message);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handlePrevPage = () => {
+    if (page > 1) {
+      handleSearch(page - 1);
+    }
+  };
+
+  const handleNextPage = () => {
+    if (results && page * 10 < results.total_count) {
+      handleSearch(page + 1);
+    }
+  };
+
   return (
-    <div className="flex min-h-screen items-center justify-center bg-zinc-50 font-sans dark:bg-black">
-      <main className="flex min-h-screen w-full max-w-3xl flex-col items-center justify-between py-32 px-16 bg-white dark:bg-black sm:items-start">
-        <Image
-          className="dark:invert"
-          src="/next.svg"
-          alt="Next.js logo"
-          width={100}
-          height={20}
-          priority
+    <main className={styles.main}>
+      <h1 className={styles.title}>GitHub Repository Search</h1>
+      <form onSubmit={handleSearch} className={styles.searchForm}>
+        <input
+          type="text"
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+          placeholder="Search for repositories..."
+          className={styles.searchInput}
         />
-        <div className="flex flex-col items-center gap-6 text-center sm:items-start sm:text-left">
-          <h1 className="max-w-xs text-3xl font-semibold leading-10 tracking-tight text-black dark:text-zinc-50">
-            To get started, edit the page.tsx file.
-          </h1>
-          <p className="max-w-md text-lg leading-8 text-zinc-600 dark:text-zinc-400">
-            Looking for a starting point or more instructions? Head over to{" "}
-            <a
-              href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Templates
-            </a>{" "}
-            or the{" "}
-            <a
-              href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Learning
-            </a>{" "}
-            center.
+        <input
+          type="text"
+          value={language}
+          onChange={(e) => setLanguage(e.target.value)}
+          placeholder="Filter by language..."
+          className={styles.searchInput}
+        />
+        <select
+          value={sort}
+          onChange={(e) => setSort(e.target.value)}
+          className={styles.searchInput}
+        >
+          <option value="stars">Stars</option>
+          <option value="forks">Forks</option>
+          <option value="updated">Updated</option>
+        </select>
+        <button
+          type="submit"
+          className={styles.searchButton}
+          disabled={loading}
+        >
+          {loading ? 'Searching...' : 'Search'}
+        </button>
+      </form>
+
+      {loading && (
+        <div className={styles.loaderContainer}>
+          <div className={styles.loader}></div>
+        </div>
+      )}
+      {error && <p className={styles.error}>{error}</p>}
+
+      {results && (
+        <>
+          <p>
+            Showing {results.items.length} of {results.total_count} results
           </p>
-        </div>
-        <div className="flex flex-col gap-4 text-base font-medium sm:flex-row">
-          <a
-            className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-foreground px-5 text-background transition-colors hover:bg-[#383838] dark:hover:bg-[#ccc] md:w-[158px]"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <Image
-              className="dark:invert"
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={16}
-              height={16}
-            />
-            Deploy Now
-          </a>
-          <a
-            className="flex h-12 w-full items-center justify-center rounded-full border border-solid border-black/[.08] px-5 transition-colors hover:border-transparent hover:bg-black/[.04] dark:border-white/[.145] dark:hover:bg-[#1a1a1a] md:w-[158px]"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Documentation
-          </a>
-        </div>
-      </main>
-    </div>
+          {results.total_count === 0 && (
+            <p>No results found for "{query}".</p>
+          )}
+          <div className={styles.resultsGrid}>
+            {results.items.map((repo) => (
+              <RepositoryCard key={repo.id} repo={repo} />
+            ))}
+          </div>
+          <div className={styles.pagination}>
+            <button onClick={handlePrevPage} disabled={page === 1}>
+              Previous
+            </button>
+            <span>Page {page}</span>
+            <button
+              onClick={handleNextPage}
+              disabled={!results || page * 10 >= results.total_count}
+            >
+              Next
+            </button>
+          </div>
+        </>
+      )}
+    </main>
   );
 }

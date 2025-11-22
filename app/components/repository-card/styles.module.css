@@ -1,0 +1,34 @@
+.card {
+  border: 1px solid #333;
+  border-radius: 8px;
+  padding: 1rem;
+  background-color: #222;
+  transition: transform 0.2s ease;
+  box-shadow: 0 4px 8px rgba(0, 0, 0, 0.1);
+}
+
+.card:hover {
+  transform: translateY(-5px);
+}
+
+.title a {
+  color: #0070f3;
+  text-decoration: none;
+  font-size: 1.25rem;
+}
+
+.title a:hover {
+  text-decoration: underline;
+}
+
+.description {
+  margin: 0.5rem 0;
+  color: #ccc;
+}
+
+.stats {
+  display: flex;
+  gap: 1rem;
+  font-size: 0.9rem;
+  color: #888;
+}
